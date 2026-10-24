@@ -1,0 +1,51 @@
+
+[
+  {
+    "invoice_id": "INV-001",
+    "expected_status": "AWAITING_APPROVAL",
+    "expected_total": 74000.0,
+    "expected_exceptions": []
+  },
+  {
+    "invoice_id": "INV-002",
+    "expected_status": "EXCEPTION",
+    "expected_total": 70000.0,
+    "expected_exceptions": [
+      "PRICE_VARIANCE:BRG-001"
+    ]
+  },
+  {
+    "invoice_id": "INV-003",
+    "expected_status": "EXCEPTION",
+    "expected_total": 21000.0,
+    "expected_exceptions": [
+      "QUANTITY_EXCEEDS_ORDER:PPR-A4",
+      "QUANTITY_EXCEEDS_RECEIPT:PPR-A4"
+    ]
+  },
+  {
+    "invoice_id": "INV-004",
+    "expected_status": "EXCEPTION",
+    "expected_total": 19200.0,
+    "expected_exceptions": [
+      "VENDOR_BLOCKED"
+    ]
+  },
+  {
+    "invoice_id": "INV-005",
+    "expected_status": "EXCEPTION",
+    "expected_total": 18000.0,
+    "expected_exceptions": [
+      "GOODS_RECEIPT_MISSING",
+      "QUANTITY_EXCEEDS_RECEIPT:SAAS-001"
+    ]
+  },
+  {
+    "invoice_id": "INV-006",
+    "expected_status": "EXCEPTION",
+    "expected_total": 18000.0,
+    "expected_exceptions": [
+      "SHIPPING_CHARGE_REQUIRES_REVIEW"
+    ]
+  }
+]

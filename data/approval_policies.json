@@ -1,0 +1,9 @@
+{
+  "currency": "INR",
+  "price_variance_tolerance_percent": 2.0,
+  "auto_approval_limit_inr": 25000,
+  "human_approval_required_for_exceptions": true,
+  "human_approval_required_for_vendor_master_changes": true,
+  "bank_payment_execution_by_agent": false,
+  "posting_requires_approval_or_policy_auto_approval": true
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "vendor_id": "V1001",
+    "name": "Acme Industrial Supplies",
+    "tax_id": "32ABCDE1234F1Z5",
+    "currency": "INR",
+    "active": true,
+    "blocked": false,
+    "payment_terms_days": 30
+  },
+  {
+    "vendor_id": "V1002",
+    "name": "BluePeak Office Products",
+    "tax_id": "29PQRSX5678G1Z2",
+    "currency": "INR",
+    "active": true,
+    "blocked": false,
+    "payment_terms_days": 15
+  },
+  {
+    "vendor_id": "V1003",
+    "name": "Northstar Components",
+    "tax_id": "27LMNOP2468K1Z9",
+    "currency": "INR",
+    "active": true,
+    "blocked": true,
+    "payment_terms_days": 30
+  },
+  {
+    "vendor_id": "V1004",
+    "name": "Cedar Cloud Services",
+    "tax_id": "07QRSTU1357M1Z4",
+    "currency": "INR",
+    "active": true,
+    "blocked": false,
+    "payment_terms_days": 45
+  }
+]

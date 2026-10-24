@@ -1,0 +1,43 @@
+[
+  {
+    "grn_id": "GRN-90001",
+    "po_id": "PO-450001",
+    "status": "RECEIVED",
+    "lines": [
+      {
+        "line": 1,
+        "sku": "BRG-001",
+        "qty_received": 100
+      },
+      {
+        "line": 2,
+        "sku": "LUB-002",
+        "qty_received": 20
+      }
+    ]
+  },
+  {
+    "grn_id": "GRN-90002",
+    "po_id": "PO-450002",
+    "status": "RECEIVED",
+    "lines": [
+      {
+        "line": 1,
+        "sku": "PPR-A4",
+        "qty_received": 50
+      }
+    ]
+  },
+  {
+    "grn_id": "GRN-90003",
+    "po_id": "PO-450003",
+    "status": "RECEIVED",
+    "lines": [
+      {
+        "line": 1,
+        "sku": "SNS-010",
+        "qty_received": 8
+      }
+    ]
+  }
+]

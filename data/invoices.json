@@ -1,0 +1,121 @@
+[
+  {
+    "invoice_id": "INV-001",
+    "vendor_id": "V1001",
+    "invoice_number": "ACME-1001",
+    "invoice_date": "2026-10-01",
+    "due_date": "2026-10-31",
+    "currency": "INR",
+    "po_id": "PO-450001",
+    "lines": [
+      {
+        "sku": "BRG-001",
+        "qty": 100,
+        "unit_price": 500.0
+      },
+      {
+        "sku": "LUB-002",
+        "qty": 20,
+        "unit_price": 1200.0
+      }
+    ],
+    "tax_amount": 0,
+    "shipping_amount": 0,
+    "expected_scenario": "clean_match"
+  },
+  {
+    "invoice_id": "INV-002",
+    "vendor_id": "V1001",
+    "invoice_number": "ACME-1002",
+    "invoice_date": "2026-10-02",
+    "due_date": "2026-11-01",
+    "currency": "INR",
+    "po_id": "PO-450001",
+    "lines": [
+      {
+        "sku": "BRG-001",
+        "qty": 100,
+        "unit_price": 700.0
+      }
+    ],
+    "tax_amount": 0,
+    "shipping_amount": 0,
+    "expected_scenario": "price_variance"
+  },
+  {
+    "invoice_id": "INV-003",
+    "vendor_id": "V1002",
+    "invoice_number": "BLUE-201",
+    "invoice_date": "2026-10-03",
+    "due_date": "2026-10-18",
+    "currency": "INR",
+    "po_id": "PO-450002",
+    "lines": [
+      {
+        "sku": "PPR-A4",
+        "qty": 60,
+        "unit_price": 350.0
+      }
+    ],
+    "tax_amount": 0,
+    "shipping_amount": 0,
+    "expected_scenario": "quantity_exceeds_receipt"
+  },
+  {
+    "invoice_id": "INV-004",
+    "vendor_id": "V1003",
+    "invoice_number": "NORTH-88",
+    "invoice_date": "2026-10-04",
+    "due_date": "2026-11-03",
+    "currency": "INR",
+    "po_id": "PO-450003",
+    "lines": [
+      {
+        "sku": "SNS-010",
+        "qty": 8,
+        "unit_price": 2400.0
+      }
+    ],
+    "tax_amount": 0,
+    "shipping_amount": 0,
+    "expected_scenario": "blocked_vendor"
+  },
+  {
+    "invoice_id": "INV-005",
+    "vendor_id": "V1004",
+    "invoice_number": "CEDAR-771",
+    "invoice_date": "2026-10-05",
+    "due_date": "2026-11-19",
+    "currency": "INR",
+    "po_id": "PO-450004",
+    "lines": [
+      {
+        "sku": "SAAS-001",
+        "qty": 1,
+        "unit_price": 18000.0
+      }
+    ],
+    "tax_amount": 0,
+    "shipping_amount": 0,
+    "expected_scenario": "missing_goods_receipt"
+  },
+  {
+    "invoice_id": "INV-006",
+    "vendor_id": "V1002",
+    "invoice_number": "BLUE-202",
+    "invoice_date": "2026-10-06",
+    "due_date": "2026-10-21",
+    "currency": "INR",
+    "po_id": "PO-450002",
+    "lines": [
+      {
+        "sku": "PPR-A4",
+        "qty": 50,
+        "unit_price": 350.0
+      }
+    ],
+    "tax_amount": 0,
+    "shipping_amount": 500,
+    "expected_scenario": "shipping_or_total_review"
+  }
+]

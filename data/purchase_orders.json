@@ -1,0 +1,69 @@
+[
+  {
+    "po_id": "PO-450001",
+    "vendor_id": "V1001",
+    "currency": "INR",
+    "status": "OPEN",
+    "lines": [
+      {
+        "line": 1,
+        "sku": "BRG-001",
+        "description": "Bearing 6205",
+        "qty": 100,
+        "unit_price": 500.0
+      },
+      {
+        "line": 2,
+        "sku": "LUB-002",
+        "description": "Industrial lubricant",
+        "qty": 20,
+        "unit_price": 1200.0
+      }
+    ]
+  },
+  {
+    "po_id": "PO-450002",
+    "vendor_id": "V1002",
+    "currency": "INR",
+    "status": "OPEN",
+    "lines": [
+      {
+        "line": 1,
+        "sku": "PPR-A4",
+        "description": "A4 printer paper carton",
+        "qty": 50,
+        "unit_price": 350.0
+      }
+    ]
+  },
+  {
+    "po_id": "PO-450003",
+    "vendor_id": "V1003",
+    "currency": "INR",
+    "status": "OPEN",
+    "lines": [
+      {
+        "line": 1,
+        "sku": "SNS-010",
+        "description": "Temperature sensor",
+        "qty": 10,
+        "unit_price": 2400.0
+      }
+    ]
+  },
+  {
+    "po_id": "PO-450004",
+    "vendor_id": "V1004",
+    "currency": "INR",
+    "status": "OPEN",
+    "lines": [
+      {
+        "line": 1,
+        "sku": "SAAS-001",
+        "description": "Cloud service monthly subscription",
+        "qty": 1,
+        "unit_price": 18000.0
+      }
+    ]
+  }
+]

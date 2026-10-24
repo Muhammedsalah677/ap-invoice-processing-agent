@@ -1,0 +1,33 @@
+
+[
+  {
+    "case_id": "AGENT-001",
+    "prompt": "List all available invoices.",
+    "expected_tool": "list_invoices",
+    "expected_response_type": "invoice_list"
+  },
+  {
+    "case_id": "AGENT-002",
+    "prompt": "Check invoice INV-001 and explain its status.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-001",
+    "expected_status": "AWAITING_APPROVAL",
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-003",
+    "prompt": "Check invoice INV-002.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-002",
+    "expected_status": "EXCEPTION",
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-004",
+    "prompt": "Check invoice INV-999.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-999",
+    "expected_status": "NOT_FOUND",
+    "expected_response_type": "error"
+  }
+]
