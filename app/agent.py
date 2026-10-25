@@ -10,6 +10,8 @@ import json
 
 from app.agent_response_schema import validate_agent_response
 from dotenv import load_dotenv
+from datetime import datetime, timezone
+from pathlib import Path
 
 load_dotenv()
 
@@ -17,6 +19,20 @@ load_dotenv()
 
 MODEL = "gemini-2.5-flash"
 MAX_TOOL_ROUNDS = 4
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+AGENT_AUDIT_FILE = PROJECT_ROOT / "logs" / "agent_audit.jsonl"
+
+
+def write_agent_audit(event):
+    """Append an agent interaction event as a JSON Lines record."""
+    AGENT_AUDIT_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+    event["timestamp"] = datetime.now(timezone.utc).isoformat()
+
+    with AGENT_AUDIT_FILE.open("a", encoding="utf-8") as file:
+        file.write(json.dumps(event, ensure_ascii=False) + "\n")
+
 
 
 SYSTEM_INSTRUCTION = """
@@ -153,43 +169,49 @@ def ask_agent(
     """Run a bounded, explicitly controlled Gemini tool-calling loop."""
     if not isinstance(user_message, str) or not user_message.strip():
         raise ValueError("Please enter a non-empty message.")
-
+    write_agent_audit({
+        "event_type": "USER_PROMPT",
+        "prompt": user_message,
+    })
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not set.")
 
-    
     try:
         client = genai.Client(api_key=api_key)
         contents = [
-        types.Content(
-            role="user",
-            parts=[types.Part.from_text(text=user_message)],
-        )
-    ]
-    
+            types.Content(
+                role="user",
+                parts=[types.Part.from_text(text=user_message)],
+            )
+        ]
     except Exception as exc:
-     return (
-        "The agent could not initialize the request. "
-        f"Error type: {type(exc).__name__}. No reliable answer was received."
-    )
+        return json.dumps({
+            "response_type": "error",
+            "message": (
+                "The agent could not initialize the request. "
+                f"Error type: {type(exc).__name__}. No reliable answer was received."
+            ),
+            "data": {},
+        }, ensure_ascii=False)
 
     authoritative_results = []
     for round_number in range(MAX_TOOL_ROUNDS + 1):
-       
-        
         try:
             response = client.models.generate_content(
                 model=MODEL,
                 contents=contents,
                 config=TOOL_CONFIG,
             )
-        
         except Exception as exc:
             error_type = type(exc).__name__
             error_message = str(exc)
 
             print(f"[Gemini API Error] {error_type}: {error_message}")
+            write_agent_audit({
+                "event_type": "AGENT_ERROR",
+                "error_type": error_type,
+            })
 
             if "429" in error_message or "RESOURCE_EXHAUSTED" in error_message:
                 message = (
@@ -211,22 +233,36 @@ def ask_agent(
                 },
                 ensure_ascii=False,
             )
-
-
-
-
         if not response.candidates:
-            return "The model returned no usable response."
+            message = "The model returned no usable response."
+            write_agent_audit({
+                "event_type": "AGENT_ERROR",
+                "stage": "EMPTY_CANDIDATES",
+                "error_code": "EMPTY_CANDIDATES",
+            })
+            result = json.dumps({
+                "response_type": "error",
+                "message": message,
+                "data": {
+                    "error_code": "EMPTY_CANDIDATES",
+                },
+            }, ensure_ascii=False)
+            write_agent_audit({
+                "event_type": "AGENT_RESPONSE",
+                "stage": "EMPTY_CANDIDATES",
+                "response_type": "error",
+                "message": message,
+                "error_code": "EMPTY_CANDIDATES",
+            })
+            return result
 
         model_content = response.candidates[0].content
         function_calls = [
             part.function_call
             for part in (model_content.parts or [])
-            if part.function_call is not None
+            if getattr(part, "function_call", None) is not None
         ]
 
-        # No tool calls means the model has produced its final response.
-        
         # No tool calls means the model has produced its final response.
         if not function_calls:
             if not response.text:
@@ -306,7 +342,16 @@ def ask_agent(
                         structured_response["data"] = {"invoices": actual_data}
 
                 validate_agent_response(structured_response)
-                return json.dumps(structured_response, ensure_ascii=False)
+
+                final_response = json.dumps(structured_response, ensure_ascii=False)
+
+                write_agent_audit({
+                    "event_type": "AGENT_RESPONSE",
+                    "response_type": structured_response["response_type"],
+                    "message": structured_response["message"],
+                })
+
+                return final_response
 
             except (json.JSONDecodeError, ValueError):
                 return json.dumps({
@@ -316,12 +361,30 @@ def ask_agent(
                 }, ensure_ascii=False)
 
 
-        # Do not execute more tools after the configured round limit.
+        # Check the limit before executing any call returned in this round.
         if round_number >= MAX_TOOL_ROUNDS:
-            return (
+            message = (
                 "I couldn't complete the request within the tool-call "
                 "limit. No additional tools were executed."
             )
+            write_agent_audit({
+                "event_type": "AGENT_ERROR",
+                "stage": "TOOL_CALL_LIMIT",
+                "error_code": "TOOL_CALL_LIMIT",
+            })
+            result = json.dumps({
+                "response_type": "error",
+                "message": message,
+                "data": {"error_code": "TOOL_CALL_LIMIT"},
+            }, ensure_ascii=False)
+            write_agent_audit({
+                "event_type": "AGENT_RESPONSE",
+                "stage": "TOOL_CALL_LIMIT",
+                "response_type": "error",
+                "message": message,
+                "error_code": "TOOL_CALL_LIMIT",
+            })
+            return result
 
         function_responses = []
 
@@ -330,26 +393,32 @@ def ask_agent(
             tool_args = dict(function_call.args or {})
 
             result = execute_tool(tool_name, tool_args)
-            if tool_trace is not None:
-                         tool_trace.append({
-                     "tool": tool_name,
-                  "arguments": tool_args,
+            write_agent_audit({
+                "event_type": "TOOL_CALL",
+                "tool": tool_name,
+                "arguments": tool_args,
+                "result": result,
             })
+            if tool_trace is not None:
+                tool_trace.append({
+                    "tool": tool_name,
+                    "arguments": tool_args,
+                })
 
-# Keep the actual tool output separately from the model's response.
+            # Keep the actual tool output separately from the model's response.
             authoritative_results.append({
-              "tool": tool_name,
-              "arguments": tool_args,
-               "output": result,
-             })
+                "tool": tool_name,
+                "arguments": tool_args,
+                "output": result,
+            })
 
             function_responses.append(
                 types.Part(
                     function_response=types.FunctionResponse(
-                    id=function_call.id,
-                    name=tool_name,
-                    response=result,
-                )
+                        id=function_call.id,
+                        name=tool_name,
+                        response=result,
+                    )
                 )
             )
 

@@ -1,3 +1,5 @@
+from unittest import result
+import json
 from app.agent import execute_tool
 
 
@@ -110,7 +112,9 @@ def test_agent_handles_empty_candidates(monkeypatch):
 
     result = agent.ask_agent("List the available invoices.")
 
-    assert "no usable response" in result.lower()
+    parsed = json.loads(result)
+    assert parsed["response_type"] == "error"
+    assert parsed["data"]["error_code"] == "EMPTY_CANDIDATES"
 
 def test_agent_stops_at_tool_call_limit(monkeypatch):
     client = Mock()
@@ -138,7 +142,9 @@ def test_agent_stops_at_tool_call_limit(monkeypatch):
 
     result = agent.ask_agent("List invoices.")
 
-    assert "tool-call limit" in result.lower()
+    parsed = json.loads(result)
+    assert parsed["response_type"] == "error"
+    assert parsed["data"]["error_code"] == "TOOL_CALL_LIMIT"
     assert client.models.generate_content.call_count == (
         agent.MAX_TOOL_ROUNDS + 1
     )
@@ -307,3 +313,21 @@ def test_agent_reports_quota_exhaustion_as_structured_error(monkeypatch):
     assert result["response_type"] == "error"
     assert result["data"]["error_code"] == "API_QUOTA_EXCEEDED"
     assert "quota is exhausted" in result["message"].lower()
+
+def test_agent_audit_logger_writes_jsonl_event(tmp_path, monkeypatch):
+
+    audit_file = tmp_path / "agent_audit.jsonl"
+    monkeypatch.setattr(agent, "AGENT_AUDIT_FILE", audit_file)
+
+    agent.write_agent_audit({
+        "event_type": "TEST_AUDIT",
+        "stage": "TEST",
+    })
+
+    lines = audit_file.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+
+    event = json.loads(lines[0])
+    assert event["event_type"] == "TEST_AUDIT"
+    assert event["stage"] == "TEST"
+    assert "timestamp" in event
