@@ -3,5 +3,5 @@
 __pycache__/
 .pytest_cache/
 *.py[cod]
-logs/workflow_audit.jsonl
-logs/workflow_checkpoints.json
+logs/
+
