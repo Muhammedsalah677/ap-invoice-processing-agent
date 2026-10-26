@@ -1,7 +1,9 @@
 
 from app.data_loader import load_company_data
-from app.decision_engine import evaluate_invoice
-
+from app.decision_engine import (
+    evaluate_invoice,
+    normalize_invoice_number,
+)
 
 def get_invoice(data, invoice_id):
     return next(
@@ -148,3 +150,81 @@ def test_invoice_currency_must_match_policy_currency():
 
     assert result["status"] == "EXCEPTION"
     assert "POLICY_CURRENCY_MISMATCH" in result["exceptions"]
+def test_normalize_invoice_number():
+    assert normalize_invoice_number("INV-0042") == "42"
+    assert normalize_invoice_number("42") == "42"
+    assert normalize_invoice_number("inv 0042") == "42"
+    assert normalize_invoice_number("ACME-1001") == "ACME1001"
+
+def test_normalized_invoice_number_detects_duplicate():
+    data, invoice = get_test_invoice()
+
+    invoice["invoice_number"] = "INV-0042"
+    invoice["vendor_id"] = "V1001"
+    invoice["invoice_date"] = "2026-01-15"
+
+    duplicate = deepcopy(invoice)
+    duplicate["invoice_id"] = "INV-DUP-001"
+    duplicate["invoice_number"] = "42"
+
+    data["invoices"].append(duplicate)
+
+    result = evaluate_invoice(invoice, data)
+
+    assert "POSSIBLE_DUPLICATE_INVOICE" in result["exceptions"]
+
+
+def test_same_invoice_number_different_vendor_not_duplicate():
+    data, invoice = get_test_invoice()
+
+    invoice["invoice_number"] = "INV-0042"
+    invoice["vendor_id"] = "V1001"
+    invoice["invoice_date"] = "2026-01-15"
+
+    other = deepcopy(invoice)
+    other["invoice_id"] = "INV-DUP-002"
+    other["vendor_id"] = "V9999"
+    other["invoice_number"] = "42"
+
+    data["invoices"].append(other)
+
+    result = evaluate_invoice(invoice, data)
+
+    assert "POSSIBLE_DUPLICATE_INVOICE" not in result["exceptions"]
+
+
+def test_same_vendor_amount_and_date_detects_possible_duplicate():
+    data, invoice = get_test_invoice()
+
+    invoice["invoice_number"] = "INV-0042"
+    invoice["vendor_id"] = "V1001"
+    invoice["invoice_date"] = "2026-01-15"
+
+    other = deepcopy(invoice)
+    other["invoice_id"] = "INV-DUP-003"
+    other["invoice_number"] = "INV-9001"
+
+    data["invoices"].append(other)
+
+    result = evaluate_invoice(invoice, data)
+
+    assert "POSSIBLE_DUPLICATE_INVOICE" in result["exceptions"]
+
+
+def test_same_vendor_and_amount_different_date_not_duplicate():
+    data, invoice = get_test_invoice()
+
+    invoice["invoice_number"] = "INV-0042"
+    invoice["vendor_id"] = "V1001"
+    invoice["invoice_date"] = "2026-01-15"
+
+    other = deepcopy(invoice)
+    other["invoice_id"] = "INV-DUP-004"
+    other["invoice_number"] = "INV-9001"
+    other["invoice_date"] = "2026-02-15"
+
+    data["invoices"].append(other)
+
+    result = evaluate_invoice(invoice, data)
+
+    assert "POSSIBLE_DUPLICATE_INVOICE" not in result["exceptions"]

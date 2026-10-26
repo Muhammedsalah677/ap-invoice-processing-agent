@@ -3,6 +3,7 @@ from app.data_loader import load_company_data
 from app.matching import match_invoice
 import math
 from numbers import Real
+import re
 
 def validate_invoice_lines(invoice):
     """Return True only when every invoice line has valid fields."""
@@ -58,6 +59,24 @@ def validate_additional_amounts(invoice):
 
     return True
 
+
+
+def normalize_invoice_number(value):
+    """Normalize invoice-number formatting for comparison."""
+    if not isinstance(value, str) or not value.strip():
+        return ""
+
+    normalized = re.sub(r"[^A-Z0-9]", "", value.upper())
+
+    # Treat INV-0042 and 42 as equivalent.
+    if normalized.startswith("INV"):
+        normalized = normalized[3:]
+
+    # Normalize leading zeros only when the remaining value is numeric.
+    if normalized.isdigit():
+        normalized = normalized.lstrip("0") or "0"
+
+    return normalized
 
 def evaluate_invoice(invoice, data):
     """Evaluate an invoice against AP business controls."""
@@ -193,22 +212,57 @@ def evaluate_invoice(invoice, data):
     if invoice.get("shipping_amount", 0) > 0:
         exceptions.append("SHIPPING_CHARGE_REQUIRES_REVIEW")
 
-    # 6. Duplicate detection
+    # 6.Duplicate detection
+    current_number = normalize_invoice_number(
+        invoice.get("invoice_number", "")
+    )
+
+    current_vendor = invoice.get("vendor_id")
+    current_date = invoice.get("invoice_date")
+
     for other in data["invoices"]:
-        if other["invoice_id"] == invoice["invoice_id"]:
+        # Do not compare the invoice against itself.
+        if other.get("invoice_id") == invoice.get("invoice_id"):
             continue
 
-        same_vendor = (
-            other["vendor_id"] == invoice["vendor_id"]
-        )
-        same_number = (
-            other["invoice_number"].strip().lower()
-            == invoice["invoice_number"].strip().lower()
+        if other.get("vendor_id") != current_vendor:
+            continue
+
+        other_number = normalize_invoice_number(
+            other.get("invoice_number", "")
         )
 
-        if same_vendor and same_number:
+        # Compare calculated amounts, not untrusted declared totals.
+        other_lines = other.get("lines", [])
+        other_amount = sum(
+            line["qty"] * line["unit_price"]
+            for line in other_lines
+        ) + other.get("tax_amount", 0) + other.get("shipping_amount", 0)
+
+        same_number = (
+            bool(current_number)
+            and bool(other_number)
+            and current_number == other_number
+        )
+
+        same_amount_and_date = (
+            other.get("invoice_date") == current_date
+            and abs(other_amount - calculated_total) <= 0.01
+        )
+
+        if same_number or same_amount_and_date:
             exceptions.append("POSSIBLE_DUPLICATE_INVOICE")
+            findings.append({
+                "type": "POSSIBLE_DUPLICATE_INVOICE",
+                "matched_invoice_id": other.get("invoice_id"),
+                "match_reason": (
+                    "NORMALIZED_INVOICE_NUMBER"
+                    if same_number
+                    else "VENDOR_AMOUNT_DATE"
+                ),
+            })
             break
+
 
     # Remove duplicate exception codes
     exceptions = sorted(set(exceptions))
