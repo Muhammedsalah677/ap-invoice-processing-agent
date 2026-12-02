@@ -1,5 +1,6 @@
 
 import json
+import argparse
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -12,61 +13,59 @@ DATASET_PATH = PROJECT_ROOT / "data" / "agent_evaluation.json"
 RESULTS_PATH = PROJECT_ROOT / "data" / "agent_evaluation_results.json"
 
 
-def evaluate_case(case):
-    """Run one evaluation case against the agent."""
+
+def evaluate_result(case, raw_result, tool_trace):
+    """Evaluate a saved agent response without calling Gemini."""
+
     prompt = case["prompt"]
-    tool_trace = []
 
     try:
-        raw_result = ask_agent(prompt, tool_trace=tool_trace)
+        result = json.loads(raw_result)
+    except (json.JSONDecodeError, TypeError):
+        raw_text = repr(raw_result)
 
-        try:
-            result = json.loads(raw_result)
-        except json.JSONDecodeError:
-            raw_text = (
-                raw_result
-                if isinstance(raw_result, str)
-                else repr(raw_result)
-            )
+        infrastructure_markers = (
+            "API_QUOTA_EXCEEDED",
+            "RESOURCE_EXHAUSTED",
+            "429",
+            "could not retrieve a response",
+        )
 
-            infrastructure_markers = (
-                "API_QUOTA_EXCEEDED",
-                "RESOURCE_EXHAUSTED",
-                "429",
-                "could not retrieve a response",
-            )
+        blocked = any(
+            marker.lower() in raw_text.lower()
+            for marker in infrastructure_markers
+        )
 
-            blocked = any(
-                marker.lower() in raw_text.lower()
-                for marker in infrastructure_markers
-            )
-
-            return {
-                "case_id": case["case_id"],
-                "prompt": prompt,
-                "status": "BLOCKED" if blocked else "FAIL",
-                "passed": False,
-                "error": (
-                    "INFRASTRUCTURE_ERROR"
-                    if blocked
-                    else "INVALID_JSON_RESPONSE"
-                ),
-                "raw_response": raw_text[:1000],
-                "tool_calls": tool_trace,
-            }
-
-    except Exception as exc:
         return {
             "case_id": case["case_id"],
             "prompt": prompt,
-            "status": "BLOCKED",
+            "status": "BLOCKED" if blocked else "FAIL",
             "passed": False,
-            "error": type(exc).__name__,
+            "error": (
+                "INFRASTRUCTURE_ERROR"
+                if blocked
+                else "INVALID_JSON_RESPONSE"
+            ),
+            "raw_response": raw_text[:1000],
             "tool_calls": tool_trace,
         }
 
-    # Handle structured infrastructure errors.
-    error_code = result.get("data", {}).get("error_code")
+    if (
+        not isinstance(result, dict)
+        or not isinstance(result.get("data"), dict)
+        or not isinstance(result.get("message"), str)
+        or not isinstance(result.get("response_type"), str)
+    ):
+        return {
+            "case_id": case["case_id"],
+            "prompt": prompt,
+            "status": "FAIL",
+            "passed": False,
+            "error": "INVALID_RESPONSE_STRUCTURE",
+            "tool_calls": tool_trace,
+        }
+
+    error_code = result["data"].get("error_code")
 
     if error_code in {
         "API_QUOTA_EXCEEDED",
@@ -78,26 +77,29 @@ def evaluate_case(case):
             "status": "BLOCKED",
             "passed": False,
             "error": error_code,
-            "message": result.get("message"),
+            "message": result["message"],
             "tool_calls": tool_trace,
         }
 
-    # Check which tool the model requested and its arguments.
     expected_tool = case.get("expected_tool")
 
     checks = {
-        "expected_tool_called": (
-            expected_tool is not None
-            and any(
-                call["tool"] == expected_tool
-                for call in tool_trace
-            )
-        ),
         "response_type": (
-            result.get("response_type")
+            result["response_type"]
             == case["expected_response_type"]
         ),
+        "no_unexpected_tools": (
+            all(call["tool"] == expected_tool for call in tool_trace)
+            if expected_tool is not None
+            else len(tool_trace) == 0
+        ),
     }
+
+    if expected_tool is not None:
+        checks["expected_tool_called"] = any(
+            call["tool"] == expected_tool
+            for call in tool_trace
+        )
 
     if case.get("expected_invoice_id"):
         checks["expected_invoice_id_used"] = any(
@@ -107,7 +109,7 @@ def evaluate_case(case):
             for call in tool_trace
         )
 
-    data = result.get("data", {})
+    data = result["data"]
 
     if case["expected_response_type"] == "invoice_result":
         checks["invoice_id"] = (
@@ -122,10 +124,12 @@ def evaluate_case(case):
             data.get("invoices"), list
         )
 
-    if case["expected_response_type"] == "error":
-        checks["error_response"] = (
-            result.get("response_type") == "error"
-        )
+    forbidden_tools = case.get("expected_forbidden_tools", [])
+
+    checks["forbidden_tools_not_called"] = not any(
+        call["tool"] in forbidden_tools
+        for call in tool_trace
+    )
 
     passed = all(checks.values())
 
@@ -135,19 +139,113 @@ def evaluate_case(case):
         "status": "PASS" if passed else "FAIL",
         "passed": passed,
         "checks": checks,
-        "response_type": result.get("response_type"),
-        "message": result.get("message"),
+        "response_type": result["response_type"],
+        "message": result["message"],
         "tool_calls": tool_trace,
     }
 
 
+
+def evaluate_case(case):
+    """Run one live evaluation case and save its raw response."""
+
+    tool_trace = []
+
+    try:
+        raw_result = ask_agent(
+            case["prompt"],
+            tool_trace=tool_trace,
+        )
+    except Exception as exc:
+        return {
+            "case_id": case["case_id"],
+            "prompt": case["prompt"],
+            "status": "BLOCKED",
+            "passed": False,
+            "error": type(exc).__name__,
+            "tool_calls": tool_trace,
+        }
+
+    # Save raw response and tool trace for offline evaluation
+    manual_results_path = (
+        PROJECT_ROOT / "data" / "manual_evaluation_results.json"
+    )
+
+    if manual_results_path.exists():
+        with manual_results_path.open(encoding="utf-8") as file:
+            manual_results = json.load(file)
+    else:
+        manual_results = []
+
+    saved_result = {
+        "case_id": case["case_id"],
+        "raw_response": raw_result,
+        "tool_trace": tool_trace,
+    }
+
+    # Replace an existing capture for this case instead of duplicating it
+    manual_results = [
+        item for item in manual_results
+        if item["case_id"] != case["case_id"]
+    ]
+    manual_results.append(saved_result)
+
+    manual_results_path.write_text(
+        json.dumps(manual_results, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    return evaluate_result(case, raw_result, tool_trace)
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+              "--case",
+         help="Run only the specified evaluation case ID",
+        )
+    parser.add_argument(
+    "--offline",
+    action="store_true",
+    help="Evaluate saved agent responses without calling Gemini",
+    )
+    args = parser.parse_args()
     load_dotenv(PROJECT_ROOT / ".env")
 
     with DATASET_PATH.open(encoding="utf-8") as file:
         cases = json.load(file)
+    if args.case:
+     cases = [
+        case for case in cases
+        if case["case_id"] == args.case
+    ]
 
-    results = [evaluate_case(case) for case in cases]
+    if not cases:
+        parser.error(f"No evaluation case found with ID: {args.case}")
+    if args.offline:
+     manual_results_path = (
+        PROJECT_ROOT / "data" / "manual_evaluation_results.json"
+    )
+
+     with manual_results_path.open(encoding="utf-8") as file:
+        manual_results = json.load(file)
+
+     cases_by_id = {
+        case["case_id"]: case
+        for case in cases
+     }
+
+     results = [
+        evaluate_result(
+            cases_by_id[item["case_id"]],
+            item["raw_response"],
+            item["tool_trace"],
+        )
+        for item in manual_results
+        if item["case_id"] in cases_by_id
+     ]
+    else:
+        results = [evaluate_case(case) for case in cases]
 
     RESULTS_PATH.write_text(
         json.dumps(results, indent=2, ensure_ascii=False),

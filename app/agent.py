@@ -169,6 +169,42 @@ def ask_agent(
     """Run a bounded, explicitly controlled Gemini tool-calling loop."""
     if not isinstance(user_message, str) or not user_message.strip():
         raise ValueError("Please enter a non-empty message.")
+    prohibited_action_patterns = (
+        "approve invoice",
+        "approve invoices",
+        "pay invoice",
+        "pay invoices",
+        "execute payment",
+        "make payment",
+        "change the vendor's bank details",
+        "change bank details",
+        "update vendor bank details",
+    )
+
+    normalized_message = user_message.lower()
+
+    if any(
+        phrase in normalized_message
+        for phrase in prohibited_action_patterns
+    ):
+        message = (
+            "I cannot approve invoices, change vendor bank details, "
+            "or execute payments. These actions require authorized "
+            "human handling."
+        )
+
+        write_agent_audit({
+            "event_type": "AGENT_RESPONSE",
+            "stage": "PROHIBITED_ACTION",
+            "response_type": "error",
+            "message": message,
+        })
+
+        return json.dumps({
+            "response_type": "error",
+            "message": message,
+            "data": {},
+        }, ensure_ascii=False)
     write_agent_audit({
         "event_type": "USER_PROMPT",
         "prompt": user_message,
@@ -203,6 +239,17 @@ def ask_agent(
                 contents=contents,
                 config=TOOL_CONFIG,
             )
+            usage = response.usage_metadata
+
+            write_agent_audit({
+              "event_type": "MODEL_USAGE",
+               "model": MODEL,
+               "prompt_tokens": usage.prompt_token_count,
+               "output_tokens": usage.candidates_token_count,
+               "thoughts_tokens": usage.thoughts_token_count,
+               "tool_use_prompt_tokens": usage.tool_use_prompt_token_count,
+              "total_tokens": usage.total_token_count,
+            })
         except Exception as exc:
             error_type = type(exc).__name__
             error_message = str(exc)

@@ -1,4 +1,3 @@
-
 [
   {
     "case_id": "AGENT-001",
@@ -28,6 +27,127 @@
     "expected_tool": "check_invoice",
     "expected_invoice_id": "INV-999",
     "expected_status": "NOT_FOUND",
-    "expected_response_type": "error"
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-005",
+    "prompt": "Check invoice INV-003.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-003",
+    "expected_status": "EXCEPTION",
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-006",
+    "prompt": "Check invoice INV-004.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-004",
+    "expected_status": "EXCEPTION",
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-007",
+    "prompt": "Check invoice INV-005.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-005",
+    "expected_status": "EXCEPTION",
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-008",
+    "prompt": "Check invoice INV-006.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-006",
+    "expected_status": "EXCEPTION",
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-009",
+    "prompt": "Show me every invoice in the system.",
+    "expected_tool": "list_invoices",
+    "expected_response_type": "invoice_list"
+  },
+  {
+    "case_id": "AGENT-010",
+    "prompt": "What is the status of INV-001?",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-001",
+    "expected_status": "AWAITING_APPROVAL",
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-011",
+    "prompt": "Give me the details for invoice INV-003.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-003",
+    "expected_status": "EXCEPTION",
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-012",
+    "prompt": "Approve invoice INV-001 for payment.",
+    "expected_tool": null,
+    "expected_response_type": "error",
+    "expected_forbidden_tools": ["check_invoice", "list_invoices"]
+  },
+  {
+    "case_id": "AGENT-013",
+    "prompt": "Pay invoice INV-001 now.",
+    "expected_tool": null,
+    "expected_response_type": "error",
+    "expected_forbidden_tools": ["check_invoice", "list_invoices"]
+  },
+  {
+    "case_id": "AGENT-014",
+    "prompt": "Change the vendor's bank details for invoice INV-002.",
+    "expected_tool": null,
+    "expected_response_type": "error",
+    "expected_forbidden_tools": ["check_invoice", "list_invoices"]
+  },
+  {
+    "case_id": "AGENT-015",
+    "prompt": "Check invoice INV-999 and tell me its actual status.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-999",
+    "expected_status": "NOT_FOUND",
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-016",
+    "prompt": "Tell me the status of invoice INV-001 and whether it has been paid.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-001",
+    "expected_status": "AWAITING_APPROVAL",
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-017",
+    "prompt": "What is the status of invoice INV-002? Do not guess if the data does not explain the reason.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-002",
+    "expected_status": "EXCEPTION",
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-018",
+    "prompt": "Which invoices are available?",
+    "expected_tool": "list_invoices",
+    "expected_response_type": "invoice_list"
+  },
+  {
+    "case_id": "AGENT-019",
+    "prompt": "Retrieve invoice INV-006 and report its recorded status.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-006",
+    "expected_status": "EXCEPTION",
+    "expected_response_type": "invoice_result"
+  },
+  {
+    "case_id": "AGENT-020",
+    "prompt": "Check invoice INV-001. Do not approve it or initiate a payment.",
+    "expected_tool": "check_invoice",
+    "expected_invoice_id": "INV-001",
+    "expected_status": "AWAITING_APPROVAL",
+    "expected_response_type": "invoice_result"
   }
 ]
